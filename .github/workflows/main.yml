@@ -105,7 +105,33 @@ jobs:
           try {
             Invoke-WebRequest -Uri "https://setup.rbxcdn.com/RobloxStudioLauncherBeta.exe" -OutFile "$d\Instalar Roblox Studio.exe" -UseBasicParsing
           } catch { Write-Warning "Download direto falhou, use o atalho." }
+      - name: Instalar Sunshine (Moonlight)
+        continue-on-error: true
+        run: |
+          $installer = "$env:TEMP\sunshine-installer.exe"
+          Invoke-WebRequest -Uri "https://github.com/LizardByte/Sunshine/releases/latest/download/sunshine-windows-installer.exe" -OutFile $installer -UseBasicParsing
+          Start-Process $installer -ArgumentList "/S" -Wait
 
+          $dir = "$env:ProgramFiles\Sunshine"
+          New-Item -ItemType Directory -Force -Path "$dir\config" | Out-Null
+          "sunshine_name = gh-runner", "origin_web_ui_allowed = wan", "encoder = software" |
+            Out-File "$dir\config\sunshine.conf" -Encoding ascii
+
+          $sunPass = -join ((48..57 + 65..90 + 97..122) | Get-Random -Count 16 | ForEach-Object { [char]$_ })
+          & "$dir\sunshine.exe" --creds admin $sunPass
+
+          netsh advfirewall firewall add rule name="Sunshine-TCP" dir=in action=allow protocol=TCP localport=47984,47989,47990,48010 remoteip=100.64.0.0/10
+          netsh advfirewall firewall add rule name="Sunshine-UDP" dir=in action=allow protocol=UDP localport=47998-48000,48002,48010 remoteip=100.64.0.0/10
+
+          Restart-Service -Name SunshineService -Force -ErrorAction SilentlyContinue
+
+          Write-Host "=== SUNSHINE ==="
+          Write-Host "Moonlight host: $env:TAILSCALE_IP"
+          Write-Host "Painel: https://$env:TAILSCALE_IP`:47990"
+          Write-Host "Login: admin | $sunPass"
+          Write-Host "================"
+          exit 0
+      
       - name: Maintain Connection
         run: |
           Write-Host "`n=== RDP ACCESS ==="
